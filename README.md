@@ -28,6 +28,22 @@ The table summarizes the major changes since the previous GitHub version at comm
 
 The in-game **Flare Launcher** fires a physical countermeasure that expires **five seconds after launch**. It can distract eligible guided missiles, and player contact can apply its Dragon’s Breath effects.
 
+Here is some showcase photography of the ACF Infantry pack below:
+
+<img width="2299" height="835" alt="showcase" src="https://github.com/user-attachments/assets/ef4f0e76-d7fd-463b-95e0-fda125facd0f" />
+
+<img width="3200" height="2000" alt="20EC70~1" src="https://github.com/user-attachments/assets/859ad6aa-f9b2-40bd-827e-4460dbf19a21" />
+
+<img width="1920" height="1080" alt="203426~1" src="https://github.com/user-attachments/assets/4d941147-dd2d-4705-945d-c7ee9892edc0" />
+
+<img width="1920" height="1080" alt="2028D8~1" src="https://github.com/user-attachments/assets/dbe70910-b990-4a55-9725-3b335e33a0ce" />
+
+<img width="1920" height="1080" alt="2071AD~1" src="https://github.com/user-attachments/assets/53b99574-d8b5-494e-9001-9c3bfc7b8b19" />
+
+*Disclaimer*
+
+**Some materials shown on weapons in this photography are not in the standalone pack**
+
 ## Install and use
 
 1. Install upstream [ACF-3](https://github.com/ACF-Team/ACF-3) and its dependencies, including [Contraption Framework](https://github.com/ACF-Team/CFW). Install [Wiremod](https://github.com/wiremod/wire) for thermal goggles.
