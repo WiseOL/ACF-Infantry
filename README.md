@@ -1,3 +1,5 @@
+<img width="256" height="256" alt="Acfinfantrysmall" src="https://github.com/user-attachments/assets/42ee951a-8789-446b-9355-8d200f6212d8" />
+
 # ACF Infantry
 
 ACF Infantry adds ACF-based small arms, launchers, throwables, deployables, and support equipment to Garry's Mod. The pack includes **35 spawnable items** and a unified ACF Customization menu.
