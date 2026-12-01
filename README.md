@@ -2,9 +2,17 @@
 
 # ACF Infantry
 
+This is an unofficial weapons pack for ACF Volumetrics that adds many new additions, being based originally on ACF-3-SWEPS.
+
 ACF Infantry adds ACF-based small arms, launchers, throwables, deployables, and support equipment to Garry's Mod. The pack includes **35 spawnable items** and a unified ACF Customization menu.
 
-## Major changes in this build
+If you find any issues, please report them in the issues area of the GitHub, or if you are in the VSS Discord, just look for "Wise" and you can DM me about it; I am more than welcome to talk!
+
+Here is our discord link: https://discord.gg/YhvVnC7qMY
+
+<img width="2048" height="1170" alt="vsslogowhite" src="https://github.com/user-attachments/assets/451980b2-761e-4fcd-be4c-e7a8576e9a25" />
+
+## Major recent changes
 
 The table summarizes the major changes since the previous GitHub version at commit `4c8b3da`. [ACF Infantry on GitHub](https://github.com/WiseOL/ACF-Infantry) · [Previous version](https://github.com/WiseOL/ACF-Infantry/commit/4c8b3da8bc2906585ad579424de11149de8a0543)
 
