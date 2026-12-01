@@ -1,12 +1,12 @@
-# WiseOL ACF Infantry
+# ACF Infantry
 
-This is an updated build of the WiseOL ACF Infantry pack for Garry's Mod. It contains **35 spawnable items** and includes the unified ACF Customization menu.
+ACF Infantry adds ACF-based small arms, launchers, throwables, deployables, and support equipment to Garry's Mod. The pack includes **35 spawnable items** and a unified ACF Customization menu.
 
 ## Major changes in this build
 
-This comparison uses WiseOL’s `main` at commit `4c8b3da`, verified on December 1, 2026. [Repository](https://github.com/WiseOL/ACF-Infantry) · [Comparison commit](https://github.com/WiseOL/ACF-Infantry/commit/4c8b3da8bc2906585ad579424de11149de8a0543)
+The table summarizes the major changes since the previous GitHub version at commit `4c8b3da`. [ACF Infantry on GitHub](https://github.com/WiseOL/ACF-Infantry) · [Previous version](https://github.com/WiseOL/ACF-Infantry/commit/4c8b3da8bc2906585ad579424de11149de8a0543)
 
-| Area | WiseOL GitHub baseline | Custom pack |
+| Area | Previous version | This version |
 | --- | --- | --- |
 | ACF support | Targets the ACF-3 VSS fork. | Targets upstream ACF-3 and its integrated missile system. |
 | Equipment | 31 spawnable items. | 35 items with the **M32 MGL**, **Flare Launcher**, **Fragmentation Grenade**, and **Anti-Tank Mine**. |
@@ -29,7 +29,7 @@ Some models share one texture across several parts, so those parts change togeth
 
 ## Credits and license
 
-This pack builds on WiseOL’s ACF Infantry and the [ACF-3-SWEPs project](https://github.com/ACF-Team/ACF-3-SWEPs). Thanks to the ACF and Wiremod contributors, Valve, and the creators of the bundled presentation assets, including Rocks (Stinger), FrazierWing (seeker tone), Mazima Gofo (HL:A Gear credit), and Hoff (BO1 Claymore credit). AT4/C4 presentation assets are from Insurgency.
+ACF Infantry is based on the [ACF-3-SWEPs project](https://github.com/ACF-Team/ACF-3-SWEPs). Thanks to the ACF and Wiremod contributors, Valve, and the creators of the bundled presentation assets, including Rocks (Stinger), FrazierWing (seeker tone), Mazima Gofo (HL:A Gear credit), and Hoff (BO1 Claymore credit). AT4/C4 presentation assets are from Insurgency.
 
 **ACF Suit Armor assets.** The armor plate model, materials, and sound come from the Garry's Mod Workshop addon by Sunny. Sunny credits Infinity Ward for the original Call of Duty: Warzone plate and sound, datæ for the Warzone plate port, and CyborgParrot for the Half-Life 2 battery replacement. [Armor Plate for Battery Replacement](https://steamcommunity.com/sharedfiles/filedetails/?id=2622292371)
 
