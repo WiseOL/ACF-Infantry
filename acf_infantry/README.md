@@ -1,12 +1,22 @@
-# WiseOL ACF Infantry
+<img width="256" height="256" alt="Acfinfantrysmall" src="https://github.com/user-attachments/assets/42ee951a-8789-446b-9355-8d200f6212d8" />
 
-This is an updated build of the WiseOL ACF Infantry pack for Garry's Mod. It contains **35 spawnable items** and includes the unified ACF Customization menu.
+# ACF Infantry
 
-## Major changes in this build
+This is an unofficial weapons pack for ACF Volumetrics that adds many new additions, being based originally on ACF-3-SWEPS.
 
-This comparison uses WiseOL’s `main` at commit `4c8b3da`, verified on December 1, 2026. [Repository](https://github.com/WiseOL/ACF-Infantry) · [Comparison commit](https://github.com/WiseOL/ACF-Infantry/commit/4c8b3da8bc2906585ad579424de11149de8a0543)
+ACF Infantry adds ACF-based small arms, launchers, throwables, deployables, and support equipment to Garry's Mod. The pack includes **35 spawnable items** and a unified ACF Customization menu.
 
-| Area | WiseOL GitHub baseline | Custom pack |
+If you find any issues, please report them in the issues area of the GitHub, or if you are in the VSS Discord, just look for "Wise" and you can DM me about it; I am more than welcome to talk!
+
+Here is our discord link: https://discord.gg/YhvVnC7qMY
+
+<img width="2048" height="1170" alt="vsslogowhite" src="https://github.com/user-attachments/assets/451980b2-761e-4fcd-be4c-e7a8576e9a25" />
+
+## Major recent changes
+
+The table summarizes the major changes since the previous GitHub version at commit `4c8b3da`. [ACF Infantry on GitHub](https://github.com/WiseOL/ACF-Infantry) · [Previous version](https://github.com/WiseOL/ACF-Infantry/commit/4c8b3da8bc2906585ad579424de11149de8a0543)
+
+| Area | Previous version | This version |
 | --- | --- | --- |
 | ACF support | Targets the ACF-3 VSS fork. | Targets upstream ACF-3 and its integrated missile system. |
 | Equipment | 31 spawnable items. | 35 items with the **M32 MGL**, **Flare Launcher**, **Fragmentation Grenade**, and **Anti-Tank Mine**. |
@@ -17,6 +27,32 @@ This comparison uses WiseOL’s `main` at commit `4c8b3da`, verified on December
 | Support equipment | Existing Health Stim and Suit Armor. | Right-click treatment or armor sharing for nearby players. |
 
 The in-game **Flare Launcher** fires a physical countermeasure that expires **five seconds after launch**. It can distract eligible guided missiles, and player contact can apply its Dragon’s Breath effects.
+
+Here is some showcase photography of the ACF Infantry pack below:
+
+Showcase of different usable SWEPS:
+
+<img width="2299" height="835" alt="showcase" src="https://github.com/user-attachments/assets/ef4f0e76-d7fd-463b-95e0-fda125facd0f" />
+
+Showcase of weapon skin on the AK47:
+
+<img width="3200" height="2000" alt="20EC70~1" src="https://github.com/user-attachments/assets/859ad6aa-f9b2-40bd-827e-4460dbf19a21" />
+
+Showcase of the weapon appearance menu:
+
+<img width="1920" height="1080" alt="203426~1" src="https://github.com/user-attachments/assets/4d941147-dd2d-4705-945d-c7ee9892edc0" />
+
+Showcase of the tracer color menu:
+
+<img width="1920" height="1080" alt="2028D8~1" src="https://github.com/user-attachments/assets/dbe70910-b990-4a55-9725-3b335e33a0ce" />
+
+Showcase of the Crosshair menu:
+
+<img width="1920" height="1080" alt="2071AD~1" src="https://github.com/user-attachments/assets/53b99574-d8b5-494e-9001-9c3bfc7b8b19" />
+
+*Disclaimer*
+
+**Some materials shown on weapons in this photography are not in the standalone pack.**
 
 ## Install and use
 
@@ -29,7 +65,7 @@ Some models share one texture across several parts, so those parts change togeth
 
 ## Credits and license
 
-This pack builds on WiseOL’s ACF Infantry and the [ACF-3-SWEPs project](https://github.com/ACF-Team/ACF-3-SWEPs). Thanks to the ACF and Wiremod contributors, Valve, and the creators of the bundled presentation assets, including Rocks (Stinger), FrazierWing (seeker tone), Mazima Gofo (HL:A Gear credit), and Hoff (BO1 Claymore credit). AT4/C4 presentation assets are from Insurgency.
+ACF Infantry is based on the [ACF-3-SWEPs project](https://github.com/ACF-Team/ACF-3-SWEPs). Thanks to the ACF and Wiremod contributors, Valve, and the creators of the bundled presentation assets, including Rocks (Stinger), FrazierWing (seeker tone), Mazima Gofo (HL:A Gear credit), and Hoff (BO1 Claymore credit). AT4/C4 presentation assets are from Insurgency.
 
 **ACF Suit Armor assets.** The armor plate model, materials, and sound come from the Garry's Mod Workshop addon by Sunny. Sunny credits Infinity Ward for the original Call of Duty: Warzone plate and sound, datæ for the Warzone plate port, and CyborgParrot for the Half-Life 2 battery replacement. [Armor Plate for Battery Replacement](https://steamcommunity.com/sharedfiles/filedetails/?id=2622292371)
 
