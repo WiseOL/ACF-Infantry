@@ -1,3 +1,4 @@
+SWEP.HideHipFireCrosshair = true
 AddCSLuaFile()
 
 include("weapon_acf_base.lua")
@@ -26,10 +27,10 @@ SWEP.m_WeaponDeploySpeed    = 1
 SWEP.Spread                 = 0.25
 SWEP.RecoilMod              = 0.25
 
-SWEP.Primary.ClipSize       = 12
-SWEP.Primary.DefaultClip    = 112
+SWEP.Primary.ClipSize       = 5
+SWEP.Primary.DefaultClip    = 105
 SWEP.Primary.Ammo           = "SMG1_Grenade"
-SWEP.Primary.Automatic      = true
+SWEP.Primary.Automatic      = false
 SWEP.Primary.Delay          = 0.3
 SWEP.CarrySpeedMul			= 1.0
 
@@ -37,9 +38,9 @@ SWEP.UseHybrid				= false
 
 SWEP.Caliber                = 25 -- mm diameter of bullet
 SWEP.ACFProjMass            = 0.5 -- kg of projectile
-SWEP.FillerMass				= 0.1
+SWEP.FillerMass				= 0.04
 SWEP.ACFType                = "HE"
-SWEP.ACFMuzzleVel           = 300 -- m/s of bullet leaving the barrel
+SWEP.ACFMuzzleVel           = 350 -- m/s of bullet leaving the barrel
 SWEP.ACFProjLen				= 3
 SWEP.Tracer                 = 1
 --SWEP.Fuze					= 0.025
@@ -67,3 +68,5 @@ end
 
 SWEP.SubCategory = "Launchers"
 
+
+include("acf_sweps/launcher_smoke.lua").Apply(SWEP, 10, false)

@@ -35,7 +35,7 @@ SWEP.DisableDuplicator = true
 
 function SWEP:BuildWepSelectionText()
     self.DisplayText = { "+50 HP over 10 seconds (cap 100)", "15% damage reduction for 20 seconds", "One charge per use; refreshes active effects" }
-    self.ControlText = { "Left click: Heal yourself", "Right click: Heal nearby player or NPC; keep aiming until injection finishes" }
+    self.ControlText = { "Left click: Heal yourself", "Right click: Heal nearby player or NPC; stay nearby until injection finishes" }
 end
 
 function SWEP:Initialize()
@@ -65,15 +65,29 @@ local function Living(target)
         or target:IsNPC() and target:Health() > 0)
 end
 
+SWEP.OtherStimReach = 96
+function SWEP:CanReachStimTarget(target)
+    local owner = self:GetOwner()
+    if not Living(owner) or not owner:IsPlayer() or not Living(target) or target == owner then return false end
+    local start = owner:GetShootPos()
+    if start:DistToSqr(target:NearestPoint(start)) > self.OtherStimReach ^ 2 then return false end
+    local trace = util.TraceLine({start = start, endpos = target:WorldSpaceCenter(), filter = {owner, self}, mask = MASK_SHOT})
+    return not trace.Hit or trace.Entity == target
+end
 function SWEP:OtherTarget()
     local owner = self:GetOwner()
-    if not IsValid(owner) or not owner:IsPlayer() or not owner:Alive() then return end
+    if not Living(owner) or not owner:IsPlayer() then return end
     owner:LagCompensation(true)
     local start = owner:GetShootPos()
-    local trace = util.TraceLine({start = start, endpos = start + owner:GetAimVector() * 64,
-        filter = owner, mask = MASK_SHOT})
+    local data = {start = start, endpos = start + owner:GetAimVector() * self.OtherStimReach,
+        filter = {owner, self}, mask = MASK_SHOT}
+    local trace = util.TraceLine(data)
+    if not Living(trace.Entity) then
+        data.mins, data.maxs = Vector(-6, -6, -6), Vector(6, 6, 6)
+        trace = util.TraceHull(data)
+    end
     owner:LagCompensation(false)
-    if Living(trace.Entity) and trace.Entity ~= owner then return trace.Entity end
+    if self:CanReachStimTarget(trace.Entity) then return trace.Entity end
 end
 
 function SWEP:CancelOtherInjection()
@@ -89,7 +103,8 @@ function SWEP:Think()
     if self.StimTarget then
         local owner = self:GetOwner()
         if not IsValid(owner) or owner:GetActiveWeapon() ~= self
-            or self:OtherTarget() ~= self.StimTarget then
+            or owner:GetAmmoCount(self.Primary.Ammo) <= 0
+            or not self:CanReachStimTarget(self.StimTarget) then
             self:CancelOtherInjection()
         else
             if self.StimSoundAt and CurTime() >= self.StimSoundAt then
@@ -155,12 +170,13 @@ function SWEP:BeginInjection(target, other)
     local owner = self:GetOwner()
     if not Living(owner) or not owner:IsPlayer() or owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
     self:SetNWFloat("StimUseStart", CurTime())
-    local duration = self:PlayStimSequence(other and "inject_other" or "inject")
+    -- Right-click treatment keeps the idle pose; only self-use animates.
+    local duration = other and sequenceTimes.inject_other or self:PlayStimSequence("inject")
     duration = duration + 0.2 -- let the final animation frames finish before consumption/removal
     self:SetNWFloat("StimAnimationEnd", CurTime() + duration)
     self:SetNextPrimaryFire(CurTime() + duration)
     self:SetNextSecondaryFire(CurTime() + duration)
-    owner:SetAnimation(PLAYER_ATTACK1)
+    if not other then owner:SetAnimation(PLAYER_ATTACK1) end
     if other then
         self.StimTarget = target
         self.StimFinishAt = CurTime() + duration

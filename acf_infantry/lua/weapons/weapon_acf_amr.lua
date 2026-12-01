@@ -1,3 +1,4 @@
+SWEP.HideHipFireCrosshair = true
 AddCSLuaFile()
 
 include("weapon_acf_base.lua")

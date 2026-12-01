@@ -64,3 +64,8 @@ function SWEP:GetAimMod()
 end
 
 SWEP.SubCategory = "Weapons"
+
+-- CW-inspired handling; keep ACF projectiles and weapon-specific actions.
+include("acf_sweps/cw_handling.lua").Apply(SWEP, "famas")
+
+SWEP.InfantryScopedCrosshair = true -- Use the shared default aiming mark inside this optic.

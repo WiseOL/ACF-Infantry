@@ -1,64 +1,57 @@
--- Native ACF v2 ammunition/missile adapter. No guessed HEAT jet or APCR mass values.
+-- Current upstream ACF-3 class/round and crate-free missile APIs.
 if SERVER then AddCSLuaFile() end
+local Native = include("acf_sweps/native_acf.lua")
 local M = {}
 local function Report(event, weapon, fields)
     if SERVER and ACFInfantryDiagnostics then ACFInfantryDiagnostics.Log(event, weapon, fields) end
 end
-local function Type(name)
-    return ACF.Classes.GetTypeByName(name)
-end
+local function Type(name) return Native.Type(name) end
 local function Convert(weapon)
-    local gunClass = Type(weapon.InfantryMissile and
-        (weapon.InfantryMissileClass or ("ACF.Missiles.AntiTankGuided." .. weapon.InfantryMissile)) or (weapon.InfantryGunClass or "ACF.Guns.Cannon"))
+    local missileName = weapon.InfantryMissileClass or ("ACF.Missiles.AntiTankGuided." .. (weapon.InfantryMissile or ""))
+    local gunClass = Type(weapon.InfantryMissile and missileName or (weapon.InfantryGunClass or "ACF.Guns.Cannon"))
     local ammoClass = Type("ACF.Ammunition." .. weapon.ACFType)
     if not gunClass or not ammoClass then return false end
-    local gun = gunClass()
-    gun.Caliber = weapon.Caliber
-    if weapon.InfantryMissile then
-        gun.Guidance = Type(weapon.InfantryGuidance or "ACF.Missiles.Guidance.WireSACLOS")()
-        gun.Fuze = Type(weapon.InfantryFuze or "ACF.Missiles.Fuze.Contact")()
-        gun.Fuze.ArmingDelay = gunClass.ArmDelay or 0.1
-        gun.Fuze.FuzeDistance = weapon.InfantryFuzeDistance or 40
-    end
-    local ammo = ammoClass()
-    ammo.Weapon = gun
-    ammo.Tracer = false
-    ammo.FillerRatio = weapon.InfantryFillerRatio or 1
-    if weapon.InfantryMissile then
-        ammo.Projectile = weapon.InfantryProjectile or gunClass.Round.ProjLength
-        ammo.Propellant = weapon.InfantryPropellant or gunClass.Round.PropLength -- keep the actual missile motor fuel
-        ammo.LinerAngle = weapon.InfantryLinerAngle or 0
-        ammo.StandoffRatio = weapon.InfantryStandoffRatio or 0
+    local projectile = weapon.InfantryProjectile or (weapon.InfantryMissile and gunClass.Round.ProjLength) or 9
+    local propellant = weapon.InfantryPropellant or (weapon.InfantryMissile and gunClass.Round.PropLength) or 39
+    local input = Native.RoundInputs(projectile, propellant)
+    input.FillerRatio = weapon.InfantryFillerRatio or 1
+    input.StandoffRatio = weapon.InfantryStandoffRatio or 0
+    -- Current HEAT uses a normalized cone field. 1 means the configured 90 degrees;
+    -- setting only legacy LinerAngle would be ignored by the class default (0).
+    input.LinerAngleRatio = weapon.InfantryLinerAngleRatio or ((weapon.InfantryLinerAngle or 90) == 90 and 1 or nil)
+    input.Tracer = false
+    input.CoreScale = -1 -- Keep existing APCR's legacy steel-core balance, not a new tungsten round.
+    local ammo, data
+    if SERVER and weapon.InfantryMissile then
+        if not Native.MissilesReady() then return false end
+        local spec, err = ACF.Missiles.CreateSpec({
+            Missile = missileName, AmmoType = "ACF.Ammunition." .. weapon.ACFType,
+            Ammo = input,
+            Guidance = {Type = weapon.InfantryGuidance or "ACF.Missiles.Guidance.WireSACLOS"},
+            Fuze = {Type = weapon.InfantryFuze or "ACF.Missiles.Fuze.Contact", Data = {
+                ArmingDelay = gunClass.ArmDelay or 0.1,
+                FuzeDistance = weapon.InfantryFuzeDistance or 40,
+            }},
+        })
+        if not spec then Report("Missile spec refused", weapon, {error = err}) return false end
+        weapon.NativeMissileSpec = spec
+        ammo, data = spec.Ammo, spec.BulletData
     else
-        -- Cannon's 80/65 cm limits scale from 100 mm to 60 mm: 48/39 cm.
-        -- APCR penetration at muzzle increases with propellant mass. 9 cm is minimum projectile.
-        ammo.Projectile = weapon.InfantryProjectile or 9
-        ammo.Propellant = weapon.InfantryPropellant or 39
+        local gun = gunClass()
+        gun.Caliber = weapon.Caliber
+        ammo = ammoClass()
+        ammo.Weapon = gun
+        for key, value in pairs(input) do ammo[key] = value end
+        ammo:VerifyData()
+        data = SERVER and ammo:ServerConvert() or ammo:BaseConvert()
     end
-    if weapon.InfantryMissile then
-        -- Generic gun rounds require a 1.5-caliber projectile. Authored missile
-        -- warheads can be shorter (AT-3: 16 cm; TOW: 20 cm).
-        local update = ammo.UpdateRoundData
-        function ammo:UpdateRoundData()
-            local minimum = math.min(self.GUIData.MinProjLength, gunClass.Round.ProjLength)
-            self.GUIData.MinProjLength = minimum
-            return update(self)
-        end
-    end
-    ammo:VerifyData()
-    local data = SERVER and ammo:ServerConvert() or ammo:BaseConvert()
     data.Type = weapon.ACFType
     data.AmmoType = "ACF.Ammunition." .. weapon.ACFType
-    weapon.RoundData = ammo
-    weapon.Bullet = data
-    weapon.BulletData = data
-    weapon.ACFMuzzleVel = data.MuzzleVel
-    weapon.ACFProjMass = data.ProjMass
-    weapon.ACFHEATStandoff = data.Standoff or 0
-    weapon.ACFProjLen = data.ProjLength
+    weapon.RoundData, weapon.Bullet, weapon.BulletData = ammo, data, data
+    weapon.ACFMuzzleVel, weapon.ACFProjMass = data.MuzzleVel, data.ProjMass
+    weapon.ACFHEATStandoff, weapon.ACFProjLen = data.Standoff or 0, data.ProjLength
     weapon.FillerMass = data.FillerMass or 0
-    -- Refresh the crate-equivalent fields used by ACF effects and weapon information.
-    if SERVER and IsValid and IsValid(weapon) then ammo:Network(weapon, data) end
+    if SERVER and IsValid(weapon) then ammo:Network(weapon, data) end
     return true
 end
 local function ApplyNative(weapon)
@@ -97,7 +90,7 @@ function M.ApplyAPCR(weapon)
     end
 end
 function M.ApplyMissile(weapon)
-    weapon.InfantryMissileBuild = "vss-fix-6"
+    weapon.InfantryMissileBuild = "upstream-native-1"
     ApplyNative(weapon)
     local deploy, think, drawHUD = weapon.Deploy, weapon.Think, weapon.DrawHUD
     function weapon:Deploy()
@@ -143,39 +136,26 @@ function M.ApplyMissile(weapon)
         local owner = self:GetOwner()
         if not IsValid(owner) or not owner:KeyDown(IN_ATTACK2) then return end
         if SERVER then
-            if not ACF.MakeMissile then return end
+            if not Native.MissilesReady() then return end
             if not Convert(self) then Report("Round conversion unavailable", self) return end
             Report("Converted shot", self, {projectile = self.Bullet.ProjLength,
                 propellant = self.Bullet.PropLength, filler = self.Bullet.FillerMass,
                 liner = self.Bullet.ConeAng, guidance = self.InfantryGuidance})
-            self.IsComputer = true
-            self.Computer = self
-            self.HitPos = owner:GetEyeTrace().HitPos
-            self.ACF_Velocity = owner:GetVelocity()
-            self.Missiles = self.Missiles or {}
+            local source = self
             local direction = owner:GetAimVector()
             local pos = owner:GetShootPos() + direction * 40
-            local point = {Position = self:WorldToLocal(pos), Angle = Angle()}
-            local missile = ACF.MakeMissile(owner, point.Position,
-                self:WorldToLocalAngles(direction:Angle()), self, point, self)
-            if not IsValid(missile) then Report("Missile creation refused", self) return end
-            local nativeDetonate = missile.Detonate
-            if nativeDetonate then
-                local source = self
-                function missile:Detonate(destroyed)
-                    Report("Detonation requested", source, {disabled = self.Disabled,
-                        armed = self.FuzeData:IsArmed(), destroyed = destroyed,
-                        filler = self.BulletData.FillerMass, motor = self.MotorEnabled})
-                    return nativeDetonate(self, destroyed)
-                end
+            -- Native launcher interface: no fake rack, ammo crate or parent entity.
+            local launcher = {}
+            function launcher:GetEntity() return IsValid(source) and source or nil end
+            function launcher:GetMissileFilter() return {source, owner} end
+            function launcher:GetLaunchOrigin()
+                if IsValid(owner) then return owner:GetShootPos(), owner:GetAimVector():Angle() end
             end
-            missile.BulletData.Flight = direction
-            missile.Filter[#missile.Filter + 1] = owner
-            -- Native racks include their own loaded missile in Rack.Missiles.
-            -- A handheld launcher's rack list is empty: explicitly ignore the
-            -- flying missile itself or its trace can hit its own model.
-            missile.Filter[#missile.Filter + 1] = missile
-            missile.BulletData.Filter = missile.Filter
+            local missile, err = ACF.Missiles.Create(self.NativeMissileSpec, {
+                Owner = owner, Pos = pos, Ang = direction:Angle(),
+                Launcher = launcher, Filter = {owner, self},
+            })
+            if not IsValid(missile) then Report("Missile creation refused", self, {error = err}) return end
             if not self.InfantryAutonomous then
             local guidance = missile.GuidanceData
             -- Feed the native wire guidance from the player's aim directly.
@@ -237,7 +217,7 @@ function M.ApplyMissile(weapon)
                     return result
                 end
             end
-            missile:Launch()
+            ACF.Missiles.Launch(missile, {Velocity = owner:GetVelocity(), Direction = direction})
             if self.OnInfantryMissileCreated then self:OnInfantryMissileCreated(missile) end
             Report("Missile launched", self, {
                 projectile = missile.BulletData.ProjLength, propellant = missile.BulletData.PropLength,

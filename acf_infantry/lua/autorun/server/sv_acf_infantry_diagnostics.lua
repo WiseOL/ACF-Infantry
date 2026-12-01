@@ -3,7 +3,7 @@ ACFInfantryDiagnostics = ACFInfantryDiagnostics or {}
 local D = ACFInfantryDiagnostics
 function D.Log(event, weapon, fields)
     if CurTime() > (D.Until or 0) then return end
-    local out = {"[ACF Infantry vss-fix-6] " .. event}
+    local out = {"[ACF Infantry upstream-native-1] " .. event}
     if IsValid(weapon) then out[#out + 1] = weapon:GetClass() end
     for key, value in SortedPairs(fields or {}) do out[#out + 1] = key .. "=" .. tostring(value) end
     local line = table.concat(out, " | ")
@@ -15,7 +15,9 @@ concommand.Add("acf_infantry_missile_diagnostics", function(player)
     D.Until = CurTime() + 120
     D.Recipient = IsValid(player) and player or nil
     D.Log("Trace enabled for 120 seconds; fire each launcher", nil, {
-        MakeMissile = ACF and type(ACF.MakeMissile) or "no ACF",
+        CreateSpec = ACF and ACF.Missiles and type(ACF.Missiles.CreateSpec) or "missing",
+        CreateMissile = ACF and ACF.Missiles and type(ACF.Missiles.Create) or "missing",
+        LaunchMissile = ACF and ACF.Missiles and type(ACF.Missiles.Launch) or "missing",
         Explosion = ACF and ACF.Damage and type(ACF.Damage.createExplosion) or "missing"})
     for _, class in ipairs({"weapon_acf_stinger", "weapon_acf_bazooka", "weapon_acf_panzerschreck"}) do
         local w = weapons.GetStored(class) or {}

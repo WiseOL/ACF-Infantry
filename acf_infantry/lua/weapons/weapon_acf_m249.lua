@@ -25,6 +25,7 @@ SWEP.AdminOnly              = false
 SWEP.m_WeaponDeploySpeed    = 0.7
 SWEP.Spread                 = 0.25
 SWEP.RecoilMod              = 0.25
+SWEP.CWRecoilMultiplier     = 0.85 -- Additional 15% less actual aim kick/view punch.
 
 SWEP.Primary.ClipSize       = 100
 SWEP.Primary.DefaultClip    = 200
@@ -84,7 +85,7 @@ function SWEP:PrimaryAttack()
 		local Spread = randUnitSquare:GetNormalized() * Cone * (math.random() ^ (1 / ACF.GunInaccuracyBias))
 		local Dir = (Aim:Forward() + Spread):GetNormalized()
 
-		if self:Clip1() % 4 == 0 then self:SetNW2Float("Tracer", self.Tracer) else self:SetNW2Float("Tracer", 0) end
+		if self:Clip1() % 4 == 0 then self:SetNW2Float("Tracer", 1) else self:SetNW2Float("Tracer", 1) end
 
 		self:ShootBullet(Ply:GetShootPos(), Dir)
 
@@ -105,3 +106,6 @@ function SWEP:GetAimMod()
 end
 
 SWEP.SubCategory = "Weapons"
+
+-- CW-inspired handling; keep ACF projectiles and weapon-specific actions.
+include("acf_sweps/cw_handling.lua").Apply(SWEP, "m249")

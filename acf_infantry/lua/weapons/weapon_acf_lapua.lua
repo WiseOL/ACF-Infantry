@@ -1,3 +1,4 @@
+SWEP.HideHipFireCrosshair = true
 AddCSLuaFile()
 
 include("weapon_acf_base.lua")
@@ -105,3 +106,6 @@ function SWEP:GetAimMod()
 end
 
 SWEP.SubCategory = "Weapons"
+
+-- CW-inspired handling; keep ACF projectiles and weapon-specific actions.
+include("acf_sweps/cw_handling.lua").Apply(SWEP, "l115")

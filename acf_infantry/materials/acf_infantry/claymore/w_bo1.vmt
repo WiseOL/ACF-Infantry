@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+    "$basetexture" "acf_infantry/claymore/w_bo1"
+    "$surfaceprop" "Default"
+    "$bumpmap" "acf_infantry/claymore/normal"
+}

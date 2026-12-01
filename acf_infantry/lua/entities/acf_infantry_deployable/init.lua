@@ -8,19 +8,21 @@ local function ACFReady()
         and ACF.Damage.Objects.DamageInfo
 end
 function ENT:Initialize()
-    local claymore = self:GetNW2String("ExplosiveKind") == "claymore"
-    self:SetModel(claymore and "models/hoff/weapons/claymore/w_claymore.mdl" or "models/weapons/insurgency/w_c4.mdl")
+    local kind = self:GetNW2String("ExplosiveKind")
+    local claymore, mine = kind == "claymore", kind == "atmine"
+    self:SetModel(mine and "models/maxofs2d/button_02.mdl" or claymore and "models/acf_infantry/claymore/w_bo1.mdl" or "models/weapons/insurgency/w_c4.mdl")
     self:PhysicsInit(SOLID_VPHYSICS)
-    self:SetMoveType(claymore and MOVETYPE_NONE or MOVETYPE_VPHYSICS)
+    self:SetMoveType((claymore or mine) and MOVETYPE_NONE or MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
     self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
     self:SetUseType(SIMPLE_USE)
-    self.ArmedAt = CurTime() + (claymore and 1.5 or 1)
+    self.ArmedAt = CurTime() + (mine and 2 or claymore and 1.5 or 1)
     self:SetNW2Float("ArmedAt", self.ArmedAt)
     self.ExpiresAt = CurTime() + 180
+    if mine then self:SetMaterial("models/props_canal/metalwall005b") end
     self:SetHealth(10)
     local physics = self:GetPhysicsObject()
-    if IsValid(physics) then physics:SetMass(claymore and 1.6 or 0.7) physics:Wake() end
+    if IsValid(physics) then physics:SetMass(mine and 8 or claymore and 1.6 or 0.7) physics:Wake() end
 end
 function ENT:ConfigureC4Throw(owner, forwardSpeed, upwardSpeed, levelRange)
     if self:GetNW2String("ExplosiveKind") ~= "c4" then return end
@@ -95,7 +97,9 @@ end
 function ENT:Use(player)
     if self.Exploded or self.Triggered or player ~= self.Placer or not player:Alive()
         or player:GetShootPos():DistToSqr(self:GetPos()) > 96 ^ 2 then return end
-    local ammo = self:GetNW2String("ExplosiveKind") == "c4" and "ACFInfantryC4" or "ACFInfantryClaymore"
+    local kind = self:GetNW2String("ExplosiveKind")
+    local ammo = kind == "atmine" and "ACFInfantryAntiTankMine"
+        or kind == "c4" and "ACFInfantryC4" or "ACFInfantryClaymore"
     if player:GetAmmoCount(ammo) >= 100 then return end
     player:GiveAmmo(1, ammo, true)
     self:Remove()
@@ -130,6 +134,7 @@ function ENT:ClaymoreTarget()
     return false
 end
 function ENT:GetExplosionFiller()
+    if self:GetNW2String("ExplosiveKind") == "atmine" then return self.AntiTankFiller end
     local filler = self:GetNW2String("ExplosiveKind") == "claymore" and self.ClaymoreFiller or self.C4Filler
     if self:GetNW2String("ExplosiveKind") ~= "claymore" then return filler end
     local reach = self.ClaymoreRange * self.ClaymoreBlastReachMultiplier
@@ -152,7 +157,7 @@ function ENT:CreateFragments(position, attacker, claymore)
     ammo.Weapon = {ID = "ACF.Guns.Cannon", Caliber = caliber,
         CaliberLimits = {Base = caliber, Min = caliber, Max = caliber},
         Round = {MaxLength = 2, PropLength = 0.1}}
-    ammo.Projectile, ammo.Propellant, ammo.Tracer = caliber * 0.15, 0.01, false
+    include("acf_sweps/native_acf.lua").SetLengths(ammo, caliber * 0.15, 0.01)
     ammo:VerifyData()
     local template = ammo:ServerConvert()
     template.AmmoType = "ACF.Ammunition.AP"
@@ -189,11 +194,12 @@ end
 function ENT:Detonate()
     if self.Exploded or CurTime() < self.ArmedAt then return end
     if not ACFReady() then
-        ErrorNoHalt("[ACF Infantry] VSS ACF explosion API unavailable; explosive not detonated.\n")
+        ErrorNoHalt("[ACF Infantry] ACF-3 explosion API unavailable; explosive not detonated.\n")
         return
     end
     self.Exploded = true -- Set before native damage can trigger chain reactions.
     local claymore = self:GetNW2String("ExplosiveKind") == "claymore"
+    local mine = self:GetNW2String("ExplosiveKind") == "atmine"
     local attacker = IsValid(self.Placer) and self.Placer or game.GetWorld()
     local position = self:GetPos() + (claymore and self:GetUp() * 11 or self:GetUp() * 4)
     self:SetNoDraw(true)
@@ -202,22 +208,53 @@ function ENT:Detonate()
     local info = ACF.Damage.Objects.DamageInfo(attacker, self, DMG_BLAST, position)
     local filler = self:GetExplosionFiller()
     -- Fragment conversion must not suppress the blast if a server API differs.
-    local ok, err = pcall(self.CreateFragments, self, position, attacker, claymore)
-    if not ok then ErrorNoHalt("[ACF Infantry] Explosive fragments failed: " .. tostring(err) .. "\n") end
+    if not mine then
+        local ok, err = pcall(self.CreateFragments, self, position, attacker, claymore)
+        if not ok then ErrorNoHalt("[ACF Infantry] Explosive fragments failed: " .. tostring(err) .. "\n") end
+    end
     ACF.Damage.createExplosion(position, filler,
-        claymore and self.ClaymoreFragmentMass or self.C4FragmentMass, {self}, info)
-    local effect = EffectData()
-    effect:SetOrigin(position)
-    effect:SetNormal(self:GetUp())
-    effect:SetScale(ACF.Damage.getBlastRadius(filler))
-    util.Effect("ACF_Explosion", effect, true, true)
-    self:EmitSound("ambient/explosions/explode_4.wav", 90)
+        mine and self.AntiTankFragmentMass or claymore and self.ClaymoreFragmentMass or self.C4FragmentMass, {self}, info)
+    if mine then
+        -- Native helper supplies the surface-facing normal, particle scale and
+        -- ACF's own distance/size-dependent explosion audio. No extra stock sound.
+        ACF.Damage.explosionEffect(position, -self:GetUp(), filler)
+    else
+        local effect = EffectData()
+        effect:SetOrigin(position)
+        effect:SetNormal(self:GetUp())
+        effect:SetScale(ACF.Damage.getBlastRadius(filler))
+        util.Effect("ACF_Explosion", effect, true, true)
+        self:EmitSound("ambient/explosions/explode_4.wav", 90)
+    end
     -- Keep the inflictor valid for the short-lived ACF forward fragments.
     timer.Simple(2.1, function() if IsValid(self) then self:Remove() end end)
+end
+-- Stationary ACE-sized pressure zone, with a prop-mass threshold so weapons,
+-- players and loose small debris cannot set off an anti-tank mine.
+function ENT:AntiTankTarget()
+    local origin = self:GetPos() + Vector(0, 0, 2.5)
+    local trace = util.TraceHull({start = origin, endpos = origin,
+        mins = Vector(-30, -30, -10), maxs = Vector(30, 30, 40),
+        mask = MASK_SHOT_HULL, ignoreworld = true,
+        filter = function(target)
+            if not IsValid(target) or target == self or target:IsWorld()
+                or target:IsPlayer() or target:IsNPC() or target:IsNextBot()
+                or target:GetClass() == "acf_infantry_deployable" then return false end
+            if target:IsVehicle() then return true end
+            local physics = target:GetPhysicsObject()
+            return IsValid(physics) and physics:GetMass() >= self.AntiTankMinMass
+        end})
+    return trace.Hit
 end
 function ENT:Think()
     if self.Exploded then return end
     if not IsValid(self.Placer) or not self.Placer:Alive() or CurTime() >= self.ExpiresAt then self:Remove() return end
+    if self:GetNW2String("ExplosiveKind") == "atmine" and not self.Triggered
+        and CurTime() >= self.ArmedAt and self:AntiTankTarget() then
+        self.Triggered = true
+        self:Detonate()
+        return
+    end
     if self:GetNW2String("ExplosiveKind") == "claymore" and not self.Triggered
         and CurTime() >= self.ArmedAt and self:ClaymoreTarget() then
         self.Triggered = true

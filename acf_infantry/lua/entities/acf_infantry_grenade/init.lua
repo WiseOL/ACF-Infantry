@@ -18,7 +18,7 @@ local function InWater(position)
     return bit.band(util.PointContents(position), CONTENTS_WATER + CONTENTS_SLIME) ~= 0
 end
 function ENT:Initialize()
-    local models = {smoke = "models/weapons/w_eq_smokegrenade.mdl",
+    local models = {frag = "models/Items/grenadeAmmo.mdl", smoke = "models/weapons/w_eq_smokegrenade.mdl",
         fire = "models/weapons/w_eq_fraggrenade.mdl", gas = "models/weapons/w_eq_flashbang.mdl", venom = "models/weapons/w_eq_flashbang.mdl"}
     self:SetModel(models[self:GetNW2String("GrenadeKind", "smoke")] or models.smoke)
     self:PhysicsInit(SOLID_VPHYSICS)
@@ -92,7 +92,7 @@ local function SmokeRound(self, prefix)
         return
     end
     local ammo = ammoType()
-    -- Grenade-local specs: stock VSS launchers start at 40 mm and would
+    -- Grenade-local specs: stock ACF launchers start at 40 mm and would
     -- clamp the requested payload. No global edits.
     ammo.Weapon = {
         ID = "ACF.Guns.SmokeLauncher", Caliber = self[prefix .. "Caliber"],
@@ -100,8 +100,7 @@ local function SmokeRound(self, prefix)
         Round = {MaxLength = self[prefix .. "Projectile"] + self[prefix .. "Propellant"],
             PropLength = self[prefix .. "Propellant"]},
     }
-    ammo.Projectile = self[prefix .. "Projectile"]
-    ammo.Propellant = self[prefix .. "Propellant"]
+    include("acf_sweps/native_acf.lua").SetLengths(ammo, self[prefix .. "Projectile"], self[prefix .. "Propellant"])
     ammo.FillerRatio = self[prefix .. "FillerRatio"]
     ammo.SmokeWPRatio = self[prefix .. "WPRatio"]
     ammo.Tracer = false
@@ -112,17 +111,47 @@ function ENT:CreateGasSmoke()
     local data = SmokeRound(self, "GasSmoke")
     if not data then return end
     -- Visual only: native WP damage clouds would add unintended burn damage.
-    ACF.Utilities.Effects.CreateEffect("ACF_Smoke", {
-        Origin = self:GetPos(), Normal = -UP,
-        Scale = math.max((data.FillerMass or 0) * 8 * ACF.MeterToInch, 0),
-        Magnitude = math.max((data.WPMass or 0) * 8 * ACF.MeterToInch, 0),
-        Start = self.GasSmokeColor, Radius = data.Caliber,
-    }, true, true)
+    -- Upstream ACF_Smoke is now an impact/decal burst, not the cloud renderer.
+    -- Use our private visual for both gases, without native SM impact/WP hooks.
+    local effect = EffectData()
+    effect:SetOrigin(self:GetPos())
+    effect:SetScale(math.max((data.FillerMass or 0) * 8 * ACF.MeterToInch, 0))
+    effect:SetMagnitude(math.max((data.WPMass or 0) * 8 * ACF.MeterToInch, 0))
+    effect:SetRadius(data.Caliber)
+    effect:SetStart(self.GasSmokeColor)
+    effect:SetSurfaceProp(self.GasDuration)
+    util.Effect("acf_infantry_safe_smoke", effect, true, true)
 end
 function ENT:Detonate()
     if self.Burst then return end
     self.Burst = true
     local kind = self:GetNW2String("GrenadeKind", "smoke")
+    if kind == "frag" then
+        local damage = ACF and ACF.Damage
+        if not damage or not damage.createExplosion or not damage.getBlastRadius
+            or not damage.Objects or not damage.Objects.DamageInfo then
+            ErrorNoHalt("[ACF Infantry] Fragmentation grenade requires the current ACF explosion API.\n")
+            self:Remove()
+            return
+        end
+        local position = self:GetPos()
+        local attacker = IsValid(self.Thrower) and self.Thrower or game.GetWorld()
+        -- Another 15% radius over the earlier 25% increase; native radius scales as filler^0.33.
+        local filler, casing = 0.18 * (1.25 * 1.15) ^ (1 / 0.33), 0.22
+        self:SetNoDraw(true)
+        self:SetSolid(SOLID_NONE)
+        self:SetMoveType(MOVETYPE_NONE)
+        local info = damage.Objects.DamageInfo(attacker, self, DMG_BLAST, position)
+        damage.createExplosion(position, filler, casing, {self}, info)
+        local effect = EffectData()
+        effect:SetOrigin(position)
+        effect:SetNormal(UP)
+        effect:SetScale(damage.getBlastRadius(filler))
+        util.Effect("ACF_Explosion", effect, true, true)
+        self:EmitSound("ambient/explosions/explode_4.wav", 90)
+        timer.Simple(2.1, function() if IsValid(self) then self:Remove() end end)
+        return
+    end
     if kind == "smoke" then
         local data = SmokeRound(self, "Smoke")
         if data then
@@ -201,7 +230,7 @@ function ENT:BurnTick(dt)
                     damage:SetDamagePosition(hit)
                     target:TakeDamageInfo(damage)
                 elseif ACF.Check(target) and target.ACF then
-                    -- Low-penetration thermal wear; armor reduces it through VSS ACF.
+                    -- Low-penetration thermal wear; armor reduces it through native ACF.
                     local objects = ACF.Damage.Objects
                     local result = objects.DamageResult(4 * dt, 1, target.ACF.Armour or 1)
                     local info = objects.DamageInfo(attacker, self, DMG_BURN, origin, hit)

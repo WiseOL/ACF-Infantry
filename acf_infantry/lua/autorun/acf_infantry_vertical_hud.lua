@@ -10,6 +10,28 @@ local red = Color(255, 70, 70)
 local function Row(rows, label, value, color)
     rows[#rows + 1] = {label, tostring(value), color}
 end
+-- Client-only range to the first surface along the aiming direction, in meters.
+function T.GetAimedDistance(ply, weapon)
+    if not weapon:GetNWBool("iron", false) then
+        weapon.InfantryRangeNextUpdate = nil
+        weapon.InfantryRangeText = nil
+        return nil
+    end
+    local now = CurTime()
+    if not weapon.InfantryRangeNextUpdate or now >= weapon.InfantryRangeNextUpdate then
+        local origin = ply:GetShootPos()
+        local trace = util.TraceLine({
+            start = origin,
+            endpos = origin + ply:GetAimVector() * 1048576,
+            filter = {ply, weapon},
+            mask = MASK_SHOT,
+        })
+        weapon.InfantryRangeText = trace.Hit and not trace.HitSky
+            and string.format("%.0f m", origin:Distance(trace.HitPos) * 0.0254) or "--"
+        weapon.InfantryRangeNextUpdate = now + 0.1
+    end
+    return weapon.InfantryRangeText
+end
 function T.DrawVerticalHUD()
     local ply = LocalPlayer()
     if not IsValid(ply) or not ply:Alive() then return end
@@ -24,13 +46,47 @@ function T.DrawVerticalHUD()
     if infantry then
         title = weapon.PrintName or "ACF INFANTRY"
         if weapon.Base == "weapon_acf_base" then
+            local distance = T.GetAimedDistance(ply, weapon)
+            if distance then
+                local scale = math.Clamp(ScrH() / 1080, 0.65, 1.5)
+                -- Draw after the weapon's scope mask, close to the aiming point.
+                draw.SimpleTextOutlined("DISTANCE  " .. distance, "DermaDefaultBold",
+                    ScrW() * 0.5, ScrH() * 0.5 + 70 * scale, blue,
+                    TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 220))
+            end
             count, capacity = math.max(weapon:Clip1(), 0), math.max(weapon.Primary.ClipSize or 1, 1)
             magazineReserve = math.max(weapon:Ammo1(), 0)
             Row(rows, "RESERVE", magazineReserve)
-            Row(rows, "AMMO TYPE", weapon.ACFType or weapon.Primary.Ammo or "--")
+            if class == "weapon_acf_m3shotgun" then
+                local names = {[0] = "BUCKSHOT", [1] = "SLUG", [2] = "DRAGON'S BREATH"}
+                local switching = weapon:GetNW2Bool("InfantryShellSwitch", false)
+                local mode = weapon:GetNW2Int(switching and "InfantryPendingShellMode" or "InfantryShotgunMode", 0)
+                Row(rows, "SHELL TYPE", (switching and "LOADING " or "") .. (names[mode] or "BUCKSHOT"), switching and red or blue)
+                local selected = weapon:GetNW2Int("InfantrySelectedShellMode", mode)
+                Row(rows, "SELECT [E + R] / LOAD [R]", names[selected] or "BUCKSHOT", blue)
+            elseif class == "weapon_acf_flaregun" then
+                Row(rows, "AMMO TYPE", "Flare", blue)
+                Row(rows, "COUNTERMEASURE", "80% IR / RADAR", blue)
+            elseif class == "weapon_acf_357magnum" then
+                Row(rows, "AMMO [E + R]", weapon:GetNW2Bool("InfantryRevolverSwitch", false) and "CHANGING CYLINDER"
+                    or weapon:GetNW2Bool("InfantryFireRounds", false) and "DRAGON'S BREATH" or "AP")
+            else
+                Row(rows, "AMMO TYPE", weapon.ACFType or weapon.Primary.Ammo or "--")
+            end
             Row(rows, "FIRE MODE", weapon.Primary.Automatic and "AUTOMATIC" or "SEMI-AUTO")
             Row(rows, "SAFETY [B]", weapon:GetNW2Bool("ACFInfantrySafety", false) and "ON" or "OFF",
                 weapon:GetNW2Bool("ACFInfantrySafety", false) and red or blue)
+            if weapon.InfantrySmokeSelectable then
+                Row(rows, "LOAD NEXT [E + R]", weapon:GetNW2Bool("InfantryLauncherSmoke", false) and "SMOKE" or "HE", blue)
+                if weapon.InfantryMixedSmoke then
+                    local queue = weapon:GetNW2String("InfantryLauncherQueue", "")
+                    Row(rows, "ORDER: H=HE / S=SMOKE", queue ~= "" and string.gsub(queue, ".", "%0 ") or "EMPTY")
+                end
+            end
+            if class == "weapon_acf_m32" then
+                local reload = weapon:GetNW2Float("M32ReloadUntil", 0) - CurTime()
+                if reload > 0 then Row(rows, "CYLINDER", string.format("RELOAD %.1fs", reload), red) end
+            end
             if weapon.InfantryMissile then
                 Row(rows, "GUIDANCE", weapon.InfantryAutonomous and "INFRARED" or "WIRE SACLOS")
                 local reload = weapon:GetNW2Float("InfantryReloadAt", 0) - CurTime()
@@ -62,7 +118,8 @@ function T.DrawVerticalHUD()
             title = "SUIT ARMOR"
             count, capacity = ply:Armor(), 150
             Row(rows, "PER USE", "+25 ARMOR", blue)
-            Row(rows, "PRIMARY", "APPLY ARMOR")
+            Row(rows, "LEFT CLICK", "ARMOR SELF")
+            Row(rows, "RIGHT CLICK", "ARMOR OTHER")
         elseif class == "weapon_acf_healthstim" then
             Row(rows, "MEDICAL CHARGES", tostring(ply:GetAmmoCount(weapon.Primary.Ammo)), blue)
             Row(rows, "HEALING", "+50 HP / 10s", blue)

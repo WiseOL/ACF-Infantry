@@ -61,3 +61,6 @@ function SWEP:GetAimMod()
 end
 
 SWEP.SubCategory = "Weapons"
+
+-- CW-inspired handling; keep ACF projectiles and weapon-specific actions.
+include("acf_sweps/cw_handling.lua").Apply(SWEP, "mp5")

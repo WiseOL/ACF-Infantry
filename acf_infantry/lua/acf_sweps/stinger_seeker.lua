@@ -1,5 +1,5 @@
 -- FIM-92 presentation/seeker adapted from ACF-Team/ACF-3-SWEPs b52ea0c.
--- Keeps ACF Infantry's VSS ammunition conversion, launch and damage path.
+-- Uses current upstream ACF-3 ammunition, missile launch and damage APIs.
 if SERVER then AddCSLuaFile() end
 local M = {}
 local function Position(target)

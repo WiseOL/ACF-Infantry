@@ -22,6 +22,7 @@ SWEP.AdminOnly              = false
 SWEP.m_WeaponDeploySpeed    = 1.5
 SWEP.Spread                 = 0.5
 SWEP.RecoilMod              = 0.75
+SWEP.CWRecoilMultiplier     = 0.85 -- Additional 15% less actual aim kick/view punch.
 
 SWEP.Primary.ClipSize       = 7
 SWEP.Primary.DefaultClip    = 107
@@ -59,3 +60,6 @@ function SWEP:GetAimMod()
 end
 
 SWEP.SubCategory = "Weapons"
+
+-- CW-inspired handling; keep ACF projectiles and weapon-specific actions.
+include("acf_sweps/cw_handling.lua").Apply(SWEP, "deagle")

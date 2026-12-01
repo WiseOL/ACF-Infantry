@@ -1,3 +1,8 @@
+if SERVER then AddCSLuaFile("acf_sweps/appearance_render.lua") end
+local InfantryAppearanceRender = CLIENT and include("acf_sweps/appearance_render.lua") or nil
+if SERVER then AddCSLuaFile("acf_sweps/crosshair.lua") end
+local InfantryCrosshair = CLIENT and include("acf_sweps/crosshair.lua") or nil
+local InfantryPlayerDamage = include("acf_sweps/player_damage.lua")
 if SERVER then AddCSLuaFile("acf_sweps/hud_theme.lua") end
 if CLIENT and not ACFSwepsTheme then include("acf_sweps/hud_theme.lua") end
 AddCSLuaFile()
@@ -200,6 +205,7 @@ function SWEP:SetupACFBullet()
 end
 
 function SWEP:Initialize()
+    self.Tracer = 1 -- Visual flight trace on every ballistic shell.
 	self.FiremodeSetting = math.Clamp(math.floor(self.FiremodeSetting), 1, 2)
 	self.CurrentFiremode = math.Clamp(math.floor(self.CurrentFiremode), 1, 2)
 
@@ -211,7 +217,7 @@ function SWEP:Initialize()
 	self:SetHoldType(self.HoldType)
 
 	-- These have to be networked since the clientside ACF bullets don't get information from anything except the crate (the gun represents this in this case)
-	self:SetNW2Float("Caliber", self.Bullet.Caliber)
+	self:SetNW2Float("Caliber", self.Bullet.Diameter or self.Bullet.Caliber) -- Native effects use the penetrator diameter.
 	self:SetNW2Float("ProjMass", self.Bullet.ProjMass)
 	self:SetNW2Float("DragCoef", self.Bullet.DragCoef)
 	self:SetNW2String("AmmoType", self.Bullet.AmmoType)
@@ -219,11 +225,11 @@ function SWEP:Initialize()
 	if self.BulletModel then self:SetNW2String("BulletModel", self.BulletModel) self:SetNW2Float("BulletScale", self.BulletScale or 1) end
 
 	if self.Tracer > 0 then
-		self:SetNW2Float("Tracer", self.Tracer)
+		self:SetNW2Float("Tracer", 1)
 	end
 
 	if self.Bullet.Type == "HE" or self.Bullet.Type == "HEAT" then
-		self:SetNW2Float("FillerMass", self.Bullet.FillerMass)
+		self:SetNW2Float("FillerMass", self.Bullet.BoomFillerMass or self.Bullet.FillerMass)
 	end
 end
 
@@ -261,7 +267,9 @@ local function ShootACFBullet(swep, Pos, Dir, Filter)
 
 	swep.Bullet.Flight = Dir * swep.ACFMuzzleVel * 39.37 + Ply:GetVelocity()
 
-	GetAmmoType(swep.ACFType):Create(swep, swep.Bullet)
+	local round = table.Copy(swep.Bullet)
+	InfantryPlayerDamage.Attach(swep, round)
+	GetAmmoType(swep.ACFType):Create(swep, round)
 end
 
 function SWEP:ResolveAim()
@@ -313,7 +321,14 @@ function SWEP:ShootBullet(Pos, Dir)
 			DmgInfo:SetHitPos(tr.HitPos)
 			DmgInfo:SetHitGroup(tr.HitGroup)
 
-			local HitRes = Damage.dealDamage(tr.Entity, DmgResult, DmgInfo)
+			local characterHit = InfantryPlayerDamage.Enabled(self)
+                and InfantryPlayerDamage.Hit(InfantryPlayerDamage.Shot(self), Ply, self, tr, Dir)
+			local HitRes
+			if characterHit then
+				HitRes = {}
+			else
+				HitRes = Damage.dealDamage(tr.Entity, DmgResult, DmgInfo)
+			end
 
 			if SelfTbl.UseBloodEffect then
 				local effect = EffectData()
@@ -411,9 +426,9 @@ function SWEP:PrimaryAttack()
 
 		if Tracer ~= 0 then
 			if self:Clip1() % 3 == 1 then
-				self:SetNW2Float("Tracer", Tracer)
+				self:SetNW2Float("Tracer", 1)
 			else
-				self:SetNW2Float("Tracer", 0)
+				self:SetNW2Float("Tracer", 1)
 			end
 		end
 
@@ -424,6 +439,7 @@ function SWEP:PrimaryAttack()
 end
 
 function SWEP:PostShot(NumberShots)
+	self.InfantryPlayerDamageShot = nil
 	self:EmitSound(self.ShotSound)
 
 	self:SendWeaponAnim(ACT_VM_IDLE)
@@ -488,7 +504,7 @@ function SWEP:Deploy()
 	if CLIENT then
 		self.FOV = self:GetOwner():GetFOV()
 	else
-		if self.Tracer > 0 then
+		if self.Tracer > 0 and not self:GetNW2Bool("InfantryAppearanceActive", false) then
 			local Col = Color(255, 255, 255)
 			if self:GetOwner():IsPlayer() then Col = team.GetColor(self:GetOwner():Team()) end
 			self:SetColor(Col)
@@ -515,7 +531,7 @@ function SWEP:Deploy()
 	self:SendWeaponAnim(ACT_VM_DRAW) -- another missing anim
 
 	if self.Bullet.Type == "HE" or self.Bullet.Type == "HEAT" then
-		self:SetNW2Float("FillerMass", self.Bullet.FillerMass)
+		self:SetNW2Float("FillerMass", self.Bullet.BoomFillerMass or self.Bullet.FillerMass)
 	end
 
 	return true
@@ -654,23 +670,21 @@ if CLIENT then
 		extended	= true
 	})
 
-	function SWEP:DrawWorldModel()
-		self:SetColor(White)
-		if not self.CustomWorldModelPos then self:DrawModel() return end
-		local owner = self:GetOwner()
-		if not IsValid(owner) then self:DrawModel() return end
-		local bone = owner:LookupBone("ValveBiped.Bip01_R_Hand")
-		if not bone then self:DrawModel() return end
-		local vmat = owner:GetBoneMatrix(bone)
-		if not vmat then self:DrawModel() return end
-
-		local Pos, Ang = LocalToWorld(self.OffsetWorldModelPos, self.OffsetWorldModelAng, vmat:GetTranslation(), vmat:GetAngles())
-
-		self:SetPos(Pos)
-		self:SetAngles(Ang)
-		self:SetupBones()
-		self:DrawModel()
-	end
+    function SWEP:DrawWorldModel()
+        self:SetColor(White)
+        local state = InfantryAppearanceRender.Begin(self, self, false)
+        if self.CustomWorldModelPos then
+            local owner = self:GetOwner()
+            local bone = IsValid(owner) and owner:LookupBone("ValveBiped.Bip01_R_Hand")
+            local matrix = bone and owner:GetBoneMatrix(bone)
+            if matrix then
+                local pos, ang = LocalToWorld(self.OffsetWorldModelPos, self.OffsetWorldModelAng, matrix:GetTranslation(), matrix:GetAngles())
+                self:SetPos(pos); self:SetAngles(ang); self:SetupBones()
+            end
+        end
+        self:DrawModel()
+        InfantryAppearanceRender.Finish(state)
+    end
 
 	function SWEP:TranslateFOV(FOV)
 		local Owner = self:GetOwner()
@@ -754,7 +768,15 @@ if CLIENT then
 
 	local SM = {x = SX / 2, y = SY / 2}
 	--local UU = (SX > SY) and (SY / 12) or (SX / 12)
-	function SWEP:DoDrawCrosshair(x, y)
+    local function ScopeOverlayActive(weapon)
+        return weapon.Scope == true and (weapon.IronScale or 0) >= .85 and not weapon.TempOut
+    end
+
+    local function DrawDefaultCrosshair(self, x, y)
+		if self.HideHipFireCrosshair and not self:GetNWBool("iron", false) then
+			return true
+		end
+
 		local AimMod = self:GetAimMod()
 		local Spread = self.Spread
 		local SpreadAmt = Spread * AimMod
@@ -947,6 +969,13 @@ if CLIENT then
 		return 0, 0, 0
 	end
 
+    function SWEP:DoDrawCrosshair(x, y)
+        if ScopeOverlayActive(self) and (self.InfantryScopedCrosshair
+            or (InfantryCrosshair and InfantryCrosshair.HasCustom(self))) then return true end
+        if InfantryCrosshair and InfantryCrosshair.Draw(self, x, y) then return true end
+        return DrawDefaultCrosshair(self, x, y)
+    end
+
 	function SWEP:DrawHUD()
 		local SelfTbl = self:GetTable()
 		local Ammo = self:Clip1()
@@ -955,7 +984,8 @@ if CLIENT then
 		local AmmoPerc = Ammo / ClipSize
 		local Size = 1400
 
-		if (SelfTbl.IronScale >= 0.85) and (SelfTbl.Scope == true) and not SelfTbl.TempOut then
+		if ScopeOverlayActive(self) then
+            local custom = InfantryCrosshair and InfantryCrosshair.HasCustom(self)
 			local ShootPos = self:GetOwner():GetShootPos()
 			local ShootAng = EyeAngles()
 			local FWD = ShootAng:Forward()
@@ -1005,9 +1035,10 @@ if CLIENT then
 			surface.DrawRect(SM.x + Size * 0.75, 0, SX, SY)
 			surface.DrawRect(SM.x - (Size * 0.75) - SX, 0, SX, SY)
 
-			-- Side dashes
-			surface.DrawRect(SM.x + (Size * 0.05), SM.y - 2, SM.x, 4)
-			surface.DrawRect(SM.x - (Size * 0.05) - SM.x, SM.y - 2, SM.x, 4)
+            if not custom and not SelfTbl.InfantryScopedCrosshair then
+                surface.DrawRect(SM.x + (Size * 0.05), SM.y - 2, SM.x, 4)
+                surface.DrawRect(SM.x - (Size * 0.05) - SM.x, SM.y - 2, SM.x, 4)
+            end
 
 			draw.NoTexture()
 
@@ -1015,6 +1046,11 @@ if CLIENT then
 
 			surface.SetDrawColor(ScreenBlack)
 			surface.DrawRect(0, 0, SX, SY)
+            if custom then
+                InfantryCrosshair.Draw(self, ScrW() * .5, ScrH() * .5)
+            elseif SelfTbl.InfantryScopedCrosshair and self:GetNWBool("iron", false) then
+                DrawDefaultCrosshair(self, ScrW() * .5, ScrH() * .5)
+            end
 		end
 
 

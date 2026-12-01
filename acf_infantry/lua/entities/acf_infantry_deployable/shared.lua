@@ -15,3 +15,8 @@ ENT.FragmentPenetration = 120 -- mm RHA at launch; native ACF calculates require
 ENT.ClaymoreBlastReachMultiplier = 1.1 -- blast extends beyond the full trigger range
 ENT.ClaymoreRange = 180 -- Source units, proximity trigger range
 ENT.ClaymoreTriggerCos = math.cos(math.rad(40)) -- 80 degree full trigger cone
+
+-- ACE ATL source settings, adapted to native ACF-3 explosion inputs.
+ENT.AntiTankFiller = 50 -- kg TNT-equivalent, ACE's heweight
+ENT.AntiTankFragmentMass = 50 -- kg casing, ACE's fragmass
+ENT.AntiTankMinMass = 100 -- kg trigger threshold, ignores small debris

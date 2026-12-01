@@ -6,7 +6,7 @@ SWEP.Base = "weapon_base"
 SWEP.PrintName = "ACF Suit Armor"
 SWEP.Author = "ACF server customization"
 SWEP.Category = "ACF Infantry"
-SWEP.Instructions = "Left click: Add 25 suit armor, up to 150. Eight successful uses per item."
+SWEP.Instructions = "Left click: Armor yourself. Right click: Armor a nearby player. +25 armor, capped at 150; eight successful uses per item."
 SWEP.Purpose = "Adds 25 suit armor per use, capped at 150."
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
@@ -33,7 +33,7 @@ SWEP.DisableDuplicator = true
 -- The pack's spawn-menu tooltip invokes this for every weapon in its category.
 function SWEP:BuildWepSelectionText()
     self.DisplayText = { "Armor: +25 per use (max 150)", "Eight uses per item" }
-    self.ControlText = { "Left click: Apply armor" }
+    self.ControlText = { "Left click: Armor yourself", "Right click: Armor nearby player" }
 end
 
 function SWEP:Initialize()
@@ -41,14 +41,18 @@ function SWEP:Initialize()
     if SERVER then self:SetNWInt("ArmorUsesLeft", 8) end
 end
 
-function SWEP:PrimaryAttack()
-    self:SetNextPrimaryFire(CurTime() + 0.85)
+function SWEP:ApplyArmor(target)
+    if CurTime() < (self.NextArmorUse or 0) then return end
+    self.NextArmorUse = CurTime() + 0.85
+    self:SetNextPrimaryFire(self.NextArmorUse)
+    self:SetNextSecondaryFire(self.NextArmorUse)
     if CLIENT then return end
     local owner = self:GetOwner()
     if not IsValid(owner) or not owner:IsPlayer() or not owner:Alive() then return end
+    if not IsValid(target) or not target:IsPlayer() or not target:Alive() then return end
     local usesLeft = self:GetNWInt("ArmorUsesLeft", 8)
     if usesLeft <= 0 then return end
-    if owner:Armor() >= 150 then
+    if target:Armor() >= 150 then
 
         return
     end
@@ -56,7 +60,7 @@ function SWEP:PrimaryAttack()
     owner:SetAnimation(PLAYER_ATTACK1)
     usesLeft = usesLeft - 1
     self:SetNWInt("ArmorUsesLeft", usesLeft)
-    owner:SetArmor(math.min(owner:Armor() + 25, 150))
+    target:SetArmor(math.min(target:Armor() + 25, 150))
     owner:EmitSound("acf_infantry/armor_plate_use.wav")
 
     if usesLeft == 0 then
@@ -64,7 +68,21 @@ function SWEP:PrimaryAttack()
     end
 end
 
-function SWEP:SecondaryAttack() end
+function SWEP:PrimaryAttack()
+    self:ApplyArmor(self:GetOwner())
+end
+function SWEP:SecondaryAttack()
+    if CLIENT then self:ApplyArmor(nil) return end
+    local owner = self:GetOwner()
+    if not IsValid(owner) or not owner:IsPlayer() or not owner:Alive() then return end
+    if CurTime() < (self.NextArmorUse or 0) then return end
+    owner:LagCompensation(true)
+    local start = owner:GetShootPos()
+    local trace = util.TraceLine({start = start, endpos = start + owner:GetAimVector() * 64,
+        filter = {owner, self}, mask = MASK_SHOT})
+    owner:LagCompensation(false)
+    self:ApplyArmor(trace.Entity ~= owner and trace.Entity or nil)
+end
 function SWEP:Reload() end
 
 function SWEP:Holster()

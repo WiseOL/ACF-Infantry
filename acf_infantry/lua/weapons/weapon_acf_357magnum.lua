@@ -25,6 +25,7 @@ SWEP.AdminOnly              = false
 SWEP.m_WeaponDeploySpeed    = 2
 SWEP.Spread                 = 0.375
 SWEP.RecoilMod              = 0.75
+SWEP.CWRecoilMultiplier     = 0.85 -- Additional 15% less actual aim kick/view punch.
 
 SWEP.Primary.ClipSize       = 6
 SWEP.Primary.DefaultClip    = 106
@@ -63,3 +64,46 @@ function SWEP:GetAimMod()
 end
 
 SWEP.SubCategory = "Weapons"
+
+-- CW-inspired handling; keep ACF projectiles and weapon-specific actions.
+include("acf_sweps/cw_handling.lua").Apply(SWEP, "mr96")
+
+-- E + reload changes the entire cylinder, sharing the existing reserve.
+local InfantryBaseReload = SWEP.Reload
+function SWEP:Reload()
+    if self.Reloading or self:GetNW2Bool("InfantryRevolverSwitch", false) then return end
+    local owner = self:GetOwner()
+    if not IsValid(owner) or not owner:Alive() then return end
+    if owner:KeyDown(IN_USE) then
+        if CLIENT then return end
+        if self:Ammo1() + self:Clip1() < self:GetMaxClip1() then return end
+        owner:SetAmmo(owner:GetAmmoCount(self.Primary.Ammo) + self:Clip1(), self.Primary.Ammo)
+        self:SetClip1(0)
+        self:SetNW2Bool("InfantryRevolverSwitch", true)
+        self:SetNWBool("iron", false)
+        self:SendWeaponAnim(ACT_VM_RELOAD)
+        local duration = math.max(self:SequenceDuration(), .5)
+        self:SetNextPrimaryFire(CurTime() + duration)
+        timer.Simple(duration, function()
+            if not IsValid(self) then return end
+            local current = self:GetOwner()
+            if current == owner and IsValid(owner) and owner:Alive() and self:Ammo1() >= self:GetMaxClip1() then
+                owner:RemoveAmmo(self:GetMaxClip1(), self.Primary.Ammo)
+                self:SetClip1(self:GetMaxClip1())
+                self:SetNW2Bool("InfantryFireRounds", not self:GetNW2Bool("InfantryFireRounds", false))
+            end
+            self:SetNW2Bool("InfantryRevolverSwitch", false)
+        end)
+        return
+    end
+    InfantryBaseReload(self)
+end
+local InfantryPrimary, InfantryHolster = SWEP.PrimaryAttack, SWEP.Holster
+function SWEP:PrimaryAttack()
+    if self:GetNW2Bool("InfantryRevolverSwitch", false) then return end
+    InfantryPrimary(self)
+end
+function SWEP:Holster()
+    if self:GetNW2Bool("InfantryRevolverSwitch", false) then return false end
+    return InfantryHolster(self)
+end

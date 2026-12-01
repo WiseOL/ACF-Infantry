@@ -1,0 +1,12 @@
+"VertexLitGeneric"
+{
+ "$basetexture" "models/weapons/v_models/inf_a35/susat"
+ "$bumpmap" "models/weapons/v_models/inf_a35/susat_mask"
+ "$model" "1"
+ "$no_draw" "0"
+ "$nocull" "1"
+ "$alpha" "1"
+ "$translucent" "0"
+ "$alphatest" "0"
+ "$additive" "0"
+}

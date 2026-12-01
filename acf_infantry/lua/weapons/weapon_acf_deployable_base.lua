@@ -62,7 +62,7 @@ function SWEP:PrimaryAttack()
     self.PendingPlacement = CurTime() + 0.5
     self:SetNextPrimaryFire(CurTime() + 1.4)
     self:SetNextSecondaryFire(CurTime() + 1.4)
-    self:PlayDeployableAnimation( self.DeployableKind == "claymore" and "drawbackhigh" or "throw", 0.8)
+    self:PlayDeployableAnimation( self.DeployableKind ~= "c4" and "drawbackhigh" or "throw", 0.8)
     owner:SetAnimation(PLAYER_ATTACK1)
 end
 function SWEP:PlaceExplosive()
@@ -75,13 +75,14 @@ function SWEP:PlaceExplosive()
     if self.DeployableKind == "claymore" and (not ACF.Ballistics or not ACF.Classes) then return end
     local kind = self.DeployableKind
     local trace
-    if kind == "claymore" then
+    if kind ~= "c4" then
         local forward = Angle(0, owner:EyeAngles().y, 0):Forward()
         local start = owner:GetPos() + forward * 42 + Vector(0, 0, 36)
         trace = util.TraceHull({start = start, endpos = start - Vector(0, 0, 80),
             mins = Vector(-4, -4, 0), maxs = Vector(4, 4, 8), filter = owner, mask = MASK_SOLID})
         if trace.StartSolid or not trace.Hit or trace.HitSky or trace.HitNormal.z < 0.7
             or (IsValid(trace.Entity) and (trace.Entity:IsPlayer() or trace.Entity:IsNPC() or trace.Entity:IsNextBot())) then return end
+        if kind == "atmine" and not trace.HitWorld then return end
         -- Don't plant through a wall that separates the player and placement point.
         local clear = util.TraceLine({start = owner:GetShootPos(), endpos = trace.HitPos + Vector(0, 0, 12),
             filter = owner, mask = MASK_SOLID})
@@ -95,11 +96,13 @@ function SWEP:PlaceExplosive()
     if not IsValid(entity) then return end
     entity.Placer = owner
     entity:SetNW2String("ExplosiveKind", kind)
-    entity:SetPos(trace.HitPos + (kind == "claymore" and Vector(0, 0, 1) or Vector()))
+    entity:SetPos(trace.HitPos + (kind == "atmine" and Vector(0, 0, -2.5) or kind == "claymore" and Vector(0, 0, 1) or Vector()))
     entity:SetAngles(Angle(0, owner:EyeAngles().y - 90, 0))
     entity:SetOwner(owner)
     entity:Spawn()
-    if kind == "claymore" then
+    if kind == "atmine" then
+        entity:EmitSound("weapons/slam/mine_mode.wav", 65)
+    elseif kind == "claymore" then
         entity:EmitSound("hoff/mpl/seal_claymore/plant.wav", 65)
         if IsValid(trace.Entity) and not trace.Entity:IsWorld() then entity:SetParent(trace.Entity) end
     else
@@ -148,7 +151,9 @@ function SWEP:Holster() return not self.PendingPlacement end
 function SWEP:OnDrop() self.PendingPlacement = nil self.ReloadAt = nil end
 function SWEP:OnRemove() self.PendingPlacement = nil end
 function SWEP:BuildWepSelectionText()
-    self.DisplayText = self.DeployableKind == "c4"
+    self.DisplayText = self.DeployableKind == "atmine"
+        and {"Native ACF HE anti-tank mine (ACE ATL adaptation)", "2 second arming; 100 kg minimum prop mass / vehicles", "8 active mines per player"}
+        or self.DeployableKind == "c4"
         and {"Remote ACF HE charge; 0.625 kg TNT-equivalent filler", "15 active charges per player; 1 second arming"}
         or {"Directional ACF fragmentation mine", "1.5 second arming; 180 unit / 80 degree trigger cone", "8 active mines per player"}
     self.ControlText = {"Left click: " .. (self.DeployableKind == "c4" and "Throw sticky charge" or "Plant on ground ahead"),
